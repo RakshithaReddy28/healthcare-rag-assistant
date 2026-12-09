@@ -1,4 +1,4 @@
-# Healthcare RAG Assistant
+﻿# Healthcare RAG Assistant
 
 An AI-powered Retrieval-Augmented Generation (RAG) assistant built with **Python**, **Streamlit**, **LangChain**, and **Groq**. It retrieves relevant context from healthcare documents to generate grounded, low-latency answers.
 
