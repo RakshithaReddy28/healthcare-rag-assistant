@@ -22,7 +22,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-
 # ==========================================
 # 2. BLACK AND WHITE CSS
 # ==========================================
@@ -30,14 +29,36 @@ st.set_page_config(
 st.markdown("""
 <style>
 
+    /* Main application background */
     .stApp,
-    [data-testid="stHeader"],
-    [data-testid="stBottom"],
-    [data-testid="stSidebar"] {
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"] {
         background-color: #FFFFFF !important;
         color: #000000 !important;
     }
 
+    /* Header and bottom section */
+    [data-testid="stHeader"],
+    [data-testid="stBottom"],
+    [data-testid="stBottom"] > div,
+    [data-testid="stBottomBlockContainer"] {
+        background: #FFFFFF !important;
+        background-color: #FFFFFF !important;
+    }
+
+    [data-testid="stBottom"]::before {
+        background: #FFFFFF !important;
+    }
+
+    /* Sidebar */
+    [data-testid="stSidebar"],
+    [data-testid="stSidebar"] > div {
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+    }
+
+    /* Chat input */
     [data-testid="stChatInput"],
     [data-testid="stChatInput"] > div,
     [data-testid="stChatInput"] textarea {
@@ -52,32 +73,46 @@ st.markdown("""
         border-radius: 8px !important;
     }
 
+    /* Placeholder */
     [data-testid="stChatInput"] textarea::placeholder {
         color: #666666 !important;
+        -webkit-text-fill-color: #666666 !important;
     }
 
+    /* Chat messages */
     [data-testid="stChatMessage"] {
         background-color: #F5F5F5 !important;
         border: 1px solid #E0E0E0 !important;
         color: #000000 !important;
     }
 
+    /* Text */
     h1, h2, h3, p, span, div, label, li, strong {
         color: #000000 !important;
     }
 
+    /* Buttons */
     button {
         background-color: #FFFFFF !important;
         color: #000000 !important;
         border: 1px solid #000000 !important;
     }
 
-    #MainMenu, footer, .stAppDeployButton {
+    /* Loading spinner */
+    [data-testid="stSpinner"] p {
+        color: #000000 !important;
+    }
+
+    /* Hide Streamlit branding */
+    #MainMenu,
+    footer,
+    .stAppDeployButton {
         visibility: hidden;
     }
 
 </style>
 """, unsafe_allow_html=True)
+
 
 
 # ==========================================
@@ -144,11 +179,10 @@ def load_rag_pipeline():
 
     # Create retriever
     retriever = vector_db.as_retriever(
-        search_type="mmr",
+        search_type="similarity",
         search_kwargs={
-            "k": 6,
-            "fetch_k": 20,
-            "lambda_mult": 0.7
+            "k": 10,
+
         }
     )
 
@@ -199,52 +233,60 @@ def load_rag_pipeline():
     # RAG prompt
     prompt = ChatPromptTemplate.from_template("""
 
-You are a Healthcare Policy Assistant for
-DentAssure Health Plans Pvt. Ltd.
+    You are a Healthcare Policy Assistant for
+    DentAssure Health Plans Pvt. Ltd.
 
-Your responsibility is to answer questions
-using ONLY the provided policy context.
+    Your task is to answer questions using ONLY
+    the information explicitly present in the provided
+    policy document context.
 
-IMPORTANT RULES:
+    STRICT ACCURACY RULES:
 
-1. Answer using only the retrieved policy context.
+    1. Every statement in your answer must be directly
+       supported by the provided context.
 
-2. Never invent document IDs, policy numbers,
-   approval dates, version numbers or other details.
+    2. Never add information based on general knowledge,
+       assumptions, or your own interpretation.
 
-3. If the requested information is not available,
-   respond:
+    3. Do not invent requirements, responsibilities,
+       procedures, recommendations, or policy rules.
 
-   "I cannot find this information in the policy manual."
+    4. Do not expand short statements into additional
+       requirements that are not explicitly documented.
 
-4. If the document provides partial information,
-   explain only what is available.
+    5. You may combine information from multiple retrieved
+       chunks, but every point must be supported by the context.
 
-5. Distinguish between policy requirements
-   and actual document-specific values.
+    6. Cite the actual page number associated with each
+       piece of information.
 
-6. Do not provide unsupported medical advice.
+    7. Never attribute information to a page unless that
+       information is present in the retrieved content
+       from that page.
 
-7. Always cite the relevant page numbers.
+    8. If the context does not contain enough information,
+       clearly state:
+       "I cannot find this information in the policy manual."
 
-8. If the question is unrelated to the policy,
-   explain that it is outside the scope of this manual.
+    9. Preserve the original meaning of the policy.
 
-CONTEXT:
+    10. Do not provide unsupported medical or legal advice.
 
-{context}
+    CONTEXT:
 
-QUESTION:
+    {context}
 
-{question}
+    QUESTION:
 
-ANSWER:
+    {question}
 
-""")
+    ANSWER:
+
+    """)
 
     chain = prompt | llm
 
-    return retriever, chain, selected_model
+    return vector_db, retriever, chain, selected_model
 
 
 # ==========================================
@@ -252,8 +294,8 @@ ANSWER:
 # ==========================================
 
 try:
+    vector_db, retriever, chain, active_model = load_rag_pipeline()
 
-    retriever, chain, active_model = load_rag_pipeline()
 
 except Exception as e:
 
@@ -402,6 +444,16 @@ if user_query := st.chat_input(
                 with st.spinner("Searching policy manual..."):
 
                     # Retrieve relevant documents
+                    docs = vector_db.similarity_search(
+                        user_query,
+                        k=10
+                    )
+                    print("\n========== RETRIEVED DOCUMENTS ==========")
+
+                    for doc in docs:
+                        print("PAGE:", doc.metadata.get("page", "Unknown"))
+                        print("CONTENT:", doc.page_content)
+                        print("----------------------------------------")
                     docs = retriever.invoke(user_query)
 
                     if not docs:
