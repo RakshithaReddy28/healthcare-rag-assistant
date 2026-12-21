@@ -1,4 +1,23 @@
-.env
+# Environment
 .venv/
-.idea/
+.venv312/
+venv/
+
+# API keys
+.env
+.env.*
+
+# Python cache
 __pycache__/
+*.py[cod]
+
+# IDE
+.idea/
+.vscode/
+
+# FAISS generated files
+faiss_index/
+
+# System files
+.DS_Store
+Thumbs.db
